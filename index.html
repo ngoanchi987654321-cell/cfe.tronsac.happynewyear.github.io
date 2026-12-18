@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rút quẻ đầu năm</title>
+  <style>
+    :root {
+      --bg-top: #7d1512;
+      --bg-bottom: #4b0b09;
+      --card-bg: #fffaf0;
+      --primary: #c62828;
+      --primary-hover: #9f1b1b;
+      --gold: #d4a017;
+      --gold-deep: #8d5b04;
+      --gold-light: #ffe082;
+      --text: #3b1412;
+      --muted: #7a4b43;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 50% 10%, rgba(255, 213, 79, 0.24), transparent 52%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* Canvas pháo hoa nổ nằm sau thẻ quẻ (z-index: 10 < .box z-index: 30) */
+    #fireworksCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Canvas pháo giấy rơi nhẹ phía trước */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 35;
+    }
+
+    .box {
+      position: relative;
+      z-index: 30;
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .jar-btn {
+      position: relative;
+      z-index: 31;
+      background: none;
+      border: none;
+      padding: 16px 20px;
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      color: var(--gold-light);
+      font-family: var(--font-sans);
+      touch-action: manipulation;
+    }
+
+    .jar-icon {
+      font-size: 98px;
+      line-height: 1;
+      transition: transform 0.25s ease;
+      filter: drop-shadow(0 14px 22px rgba(255, 202, 40, 0.35));
+      animation: float 2.8s ease-in-out infinite;
+    }
+
+    .jar-btn:hover .jar-icon,
+    .jar-btn:focus-visible .jar-icon {
+      transform: scale(1.08) rotate(-5deg);
+    }
+
+    .jar-btn.opening .jar-icon {
+      animation: shake 0.45s ease;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--gold-light);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .card {
+      position: relative;
+      display: none;
+      background: linear-gradient(180deg, #fffdf7 0%, var(--card-bg) 100%);
+      border-radius: 22px;
+      padding: 28px 24px;
+      box-shadow:
+        0 20px 44px rgba(25, 3, 3, 0.48),
+        inset 0 0 0 2px rgba(212, 160, 23, 0.55),
+        inset 0 0 0 6px rgba(255, 248, 225, 0.9),
+        inset 0 0 0 7px rgba(198, 40, 40, 0.25);
+      border: 2px solid var(--gold);
+    }
+
+    .card.show {
+      display: block;
+      animation: pop 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--primary);
+    }
+
+    .oracle-text {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    .action-text {
+      margin: 14px 0 0;
+      padding-top: 12px;
+      border-top: 1px dashed rgba(212, 160, 23, 0.65);
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--muted);
+      font-style: italic;
+      font-weight: 600;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .btn-ghost {
+      font-family: var(--font-sans);
+      background: linear-gradient(180deg, #fff3c4 0%, #f5d26a 100%);
+      border: 1.5px solid var(--gold-deep);
+      border-radius: 999px;
+      color: #5c100d;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      padding: 10px 18px;
+      touch-action: manipulation;
+      box-shadow: 0 4px 12px rgba(141, 91, 4, 0.22);
+      transition: transform 0.15s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .btn-ghost:hover {
+      background: linear-gradient(180deg, var(--primary) 0%, var(--primary-hover) 100%);
+      border-color: var(--gold-light);
+      color: var(--gold-light);
+      transform: translateY(-1px);
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    @keyframes shake {
+      0% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-16deg) scale(1.08); }
+      40% { transform: rotate(16deg) scale(1.12); }
+      60% { transform: rotate(-12deg) scale(1.1); }
+      80% { transform: rotate(10deg) scale(1.13); }
+      100% { transform: rotate(0deg) scale(1.16); }
+    }
+
+    @keyframes pop {
+      from { transform: translateY(12px) scale(0.92); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fireworksCanvas" aria-hidden="true"></canvas>
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <main class="box">
+    <div id="jarWrap">
+      <button class="jar-btn" id="jarBtn" type="button" aria-label="Mở bao lì xì rút quẻ">
+        <span class="jar-icon" aria-hidden="true">🧧</span>
+        <span class="hint">Chạm vào bao lì xì để nhận lời chúc may mắn</span>
+      </button>
+    </div>
+
+    <section class="card" id="wishCard" aria-live="polite">
+      <h2 id="oracleTitle"></h2>
+      <p class="oracle-text" id="oraclePrediction"></p>
+      <p class="action-text" id="oracleAction"></p>
+
+      <div class="actions">
+        <button class="btn-ghost" id="replayBtn" type="button">Bắn lại pháo hoa</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FORTUNES = [
+      {
+        title: "Đại Cát Tài Lộc",
+        prediction: "Năm mới ví dày như từ điển, tiền vào như nước sông Hồng, tiền ra nhỏ giọt như cà phê phin.",
+        action: "Trọn sắc phán: Hãy chuẩn bị tinh thần đếm tiền mỏi tay!"
+      },
+      {
+        title: "Đào Hoa Nở Rộ",
+        prediction: "Vận đào hoa chiếu thẳng đỉnh đầu. Người độc thân sớm thoát ế, người có đôi tình cảm mặn nồng, đi đâu cũng có người thương kẻ nhớ.",
+        action: "Trọn sắc phán: Hãy mở lòng đón nhận tín hiệu từ vũ trụ."
+      },
+      {
+        title: "Sự Nghiệp Thăng Hoa",
+        prediction: "Công việc hanh thông, KPI tự động hoàn thành, sếp quý đồng nghiệp thương, lương thưởng tăng vọt bất chấp mọi biến động.",
+        action: "Trọn sắc phán: Hãy tự tin bứt phá và đón nhận cơ hội mới."
+      },
+      {
+        title: "Sức Khỏe Vô Địch",
+        prediction: "Thân tâm an lạc, ăn ngon ngủ kỹ, sáng dậy tràn đầy năng lượng, bách bệnh tiêu tan, chạy deadline không biết mệt.",
+        action: "Trọn sắc phán: Hãy duy trì thói quen sống khỏe mỗi ngày."
+      },
+      {
+        title: "Quý Nhân Phù Trợ",
+        prediction: "Đi ra ngõ gặp người tốt, vào công ty gặp người hiền. Mọi khó khăn đều có người sẵn sàng đứng ra gánh vác cùng bạn.",
+        action: "Trọn sắc phán: Hãy sống hết mình, phúc lành tự khắc tìm tới."
+      },
+      {
+        title: "Xê Dịch Khám Phá",
+        prediction: "Chân đi không mỏi, hộ chiếu đóng dấu mỏi tay. Năm nay bạn sẽ đặt chân đến những vùng đất mới đầy rực rỡ.",
+        action: "Trọn sắc phán: Hãy lên danh sách những nơi muốn đi ngay thôi!"
+      },
+      {
+        title: "Nhan Sắc Thăng Hạng",
+        prediction: "Thần thái rạng ngời, da dẻ mịn màng, ăn mãi không béo, mặc gì cũng đẹp, chụp góc nào cũng auto xuất sắc.",
+        action: "Trọn sắc phán: Hãy tự tin tỏa sáng ở mọi nơi bạn đến."
+      },
+      {
+        title: "Học Hành Đỗ Đạt",
+        prediction: "Trí tuệ minh mẫn, thi đâu đỗ đó, học một hiểu mười, mọi chứng chỉ và mục tiêu đều nằm gọn trong lòng bàn tay.",
+        action: "Trọn sắc phán: Hãy vững tin vào bản thân và tiến bước."
+      },
+      {
+        title: "Bất Ngờ Thú Vị",
+        prediction: "Vũ trụ sắp gửi đến cho bạn một món quà bất ngờ cực lớn về mặt tinh thần lẫn vật chất trong quý đầu tiên của năm.",
+        action: "Trọn sắc phán: Hãy luôn giữ nụ cười trên môi để đón lộc."
+      },
+      {
+        title: "Bình An Tự Tại",
+        prediction: "Tâm bất biến giữa dòng đời vạn biến. Mọi muộn phiền của năm cũ đều tan biến, nhường chỗ cho sự bình yên và thư thái.",
+        action: "Trọn sắc phán: Hãy tận hưởng trọn vẹn từng khoảnh khắc hiện tại."
+      },
+      {
+        title: "Trúng Số Độc Đắc",
+        prediction: "Vận may tài chính đang ở mức kịch trần. Bốc thăm trúng thưởng, quay số may mắn hay đầu tư đều sinh lời rực rỡ.",
+        action: "Trọn sắc phán: Hãy thử vận may một chút biết đâu bất ngờ!"
+      },
+      {
+        title: "Năng Lượng Tích Cực",
+        prediction: "Bạn chính là mặt trời nhỏ tỏa sáng rực rỡ. Đi đến đâu mang theo tiếng cười đến đó, xua tan mọi u ám xung quanh.",
+        action: "Trọn sắc phán: Hãy tiếp tục lan tỏa nguồn năng lượng tuyệt vời này."
+      },
+      {
+        title: "Gia Đạo Ấm Êm",
+        prediction: "Trong ấm ngoài êm, gia đình hòa thuận, tiếng cười giòn tan, mọi thành viên đều khỏe mạnh và yêu thương nhau hết mực.",
+        action: "Trọn sắc phán: Hãy dành nhiều thời gian hơn cho những người thân yêu."
+      },
+      {
+        title: "Bứt Phá Giới Hạn",
+        prediction: "Những dự định còn dang dở năm cũ sẽ được bạn hoàn thành xuất sắc trong năm nay với tốc độ ánh sáng.",
+        action: "Trọn sắc phán: Hãy bắt tay vào thực hiện ngay những ý tưởng ấp ủ."
+      },
+      {
+        title: "Ăn Ngon Mặc Đẹp",
+        prediction: "Lộc ăn uống bủa vây quanh năm. Đi đâu cũng được mời ăn ngon, tủ đồ lúc nào cũng chật cứng những bộ cánh thời thượng.",
+        action: "Trọn sắc phán: Hãy chuẩn bị một chiếc bụng đói và tinh thần sảng khoái."
+      },
+      {
+        title: "Vạn Sự Tùy Duyên",
+        prediction: "Không cần gồng mình cố gắng quá sức, mọi thứ tốt đẹp nhất sẽ tự động sắp xếp và tìm đến bạn đúng thời điểm.",
+        action: "Trọn sắc phán: Hãy thả lỏng và tin tưởng vào hành trình của mình."
+      },
+      {
+        title: "Tỏa Sáng Đám Đông",
+        prediction: "Tài năng của bạn sẽ được công nhận xứng đáng. Năm nay là sân khấu riêng để bạn thể hiện bản lĩnh và dấu ấn cá nhân.",
+        action: "Trọn sắc phán: Hãy đừng ngại bước ra khỏi vùng an toàn."
+      },
+      {
+        title: "Hạnh Phúc Tròn Đầy",
+        prediction: "Niềm vui nhân đôi, nỗi buồn chia nửa. Mỗi ngày thức dậy đều thấy cuộc đời đáng yêu và tràn ngập hy vọng.",
+        action: "Trọn sắc phán: Hãy biết ơn những điều nhỏ bé xung quanh."
+      },
+      {
+        title: "Khởi Đầu Thuận Lợi",
+        prediction: "Đầu xuôi đuôi lọt. Những bước đi đầu tiên trong năm mới của bạn cực kỳ vững chắc, mở ra một năm đại thắng.",
+        action: "Trọn sắc phán: Hãy mạnh dạn khởi động những kế hoạch lớn."
+      },
+      {
+        title: "Viên Mãn Toàn Tập",
+        prediction: "Đây là quẻ tổng hợp mọi điều tốt đẹp nhất: Tiền đầy túi, tình đầy tim, xăng đầy bình và sức khỏe tràn trề.",
+        action: "Trọn sắc phán: Hãy ăn mừng ngay vì bạn xứng đáng với một năm rực rỡ!"
+      }
+    ];
+
+    const STORAGE_KEY = 'tet_fixed_fortune_index_v1';
+
+    const jarBtn = document.getElementById('jarBtn');
+    const jarWrap = document.getElementById('jarWrap');
+    const wishCard = document.getElementById('wishCard');
+    const replayBtn = document.getElementById('replayBtn');
+
+    const oracleTitleEl = document.getElementById('oracleTitle');
+    const oraclePredictionEl = document.getElementById('oraclePrediction');
+    const oracleActionEl = document.getElementById('oracleAction');
+
+    let openTimer = null;
+
+    function getStoredFortuneIndex() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw === null) return null;
+        const idx = Number.parseInt(raw, 10);
+        return Number.isInteger(idx) && idx >= 0 && idx < FORTUNES.length ? idx : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function setStoredFortuneIndex(idx) {
+      try {
+        localStorage.setItem(STORAGE_KEY, String(idx));
+      } catch (_) {}
+    }
+
+    // Âm thanh pháo hoa nổ (Web Audio API - không cần file ngoài)
+    let audioCtx = null;
+    let noiseBuffer = null;
+
+    function unlockAudio() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      if (!noiseBuffer && audioCtx) {
+        const length = audioCtx.sampleRate * 1.2;
+        noiseBuffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+      }
+      return audioCtx;
+    }
+
+    function playFireworkBoom(intensity = 1) {
+      try {
+        const ctx = unlockAudio();
+        if (!ctx || !noiseBuffer) return;
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(125 + Math.random() * 35, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + 0.35);
+
+        oscGain.gain.setValueAtTime(0.001, now);
+        oscGain.gain.linearRampToValueAtTime(0.28 * intensity, now + 0.015);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+        osc.connect(oscGain);
+        oscGain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.45);
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(950 + Math.random() * 650, now);
+        filter.Q.setValueAtTime(0.8, now);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.001, now);
+        noiseGain.gain.linearRampToValueAtTime(0.32 * intensity, now + 0.012);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        noise.start(now, Math.random() * 0.4, 0.7);
+      } catch (_) {}
+    }
+
+    // Pháo hoa nổ đùng đùng phía sau thẻ
+    const fwCanvas = document.getElementById('fireworksCanvas');
+    const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
+    let sparks = [];
+    let fwRaf = null;
+    let fwTimers = [];
+
+    // Pháo giấy rơi
+    const cfCanvas = document.getElementById('confettiCanvas');
+    const cfCtx = cfCanvas ? cfCanvas.getContext('2d') : null;
+    let confettiPieces = [];
+    let cfRaf = null;
+
+    function resizeCanvases() {
+      const w = window.innerWidth || 360;
+      const h = window.innerHeight || 640;
+      if (fwCanvas) { fwCanvas.width = w; fwCanvas.height = h; }
+      if (cfCanvas) { cfCanvas.width = w; cfCanvas.height = h; }
+    }
+    window.addEventListener('resize', resizeCanvases);
+    resizeCanvases();
+
+    function spawnBurst(cx, cy, count = 48) {
+      const palette = ['#ffe082', '#ffca28', '#ff5252', '#ff9100', '#fff8e1', '#ff80ab', '#69f0ae'];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+        const speed = 2.4 + Math.random() * 5.8;
+        sparks.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          gravity: 0.085,
+          drag: 0.982,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          alpha: 1,
+          decay: 0.014 + Math.random() * 0.014,
+          radius: 1.8 + Math.random() * 2.4
+        });
+      }
+    }
+
+    function launchFireworksShow() {
+      if (!fwCanvas || !fwCtx) return;
+      resizeCanvases();
+      fwTimers.forEach(clearTimeout);
+      fwTimers = [];
+
+      const w = fwCanvas.width;
+      const h = fwCanvas.height;
+      const spots = [
+        [w * 0.2, h * 0.22, 0, 1.0],
+        [w * 0.8, h * 0.2, 160, 0.85],
+        [w * 0.5, h * 0.16, 320, 1.1],
+        [w * 0.28, h * 0.45, 580, 0.8],
+        [w * 0.74, h * 0.42, 740, 0.85],
+        [w * 0.52, h * 0.28, 1050, 1.0],
+        [w * 0.18, h * 0.68, 1320, 0.7],
+        [w * 0.84, h * 0.66, 1480, 0.7],
+        [w * 0.5, h * 0.2, 1820, 1.15]
+      ];
+
+      for (const [x, y, delay, power] of spots) {
+        fwTimers.push(setTimeout(() => {
+          spawnBurst(x, y, 52);
+          playFireworkBoom(power);
+          startFireworksLoop();
+        }, delay));
+      }
+    }
+
+    function startFireworksLoop() {
+      if (fwRaf || !fwCtx) return;
+      function tick() {
+        fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+        fwCtx.globalCompositeOperation = 'lighter';
+
+        const next = [];
+        for (const s of sparks) {
+          s.vx *= s.drag;
+          s.vy = s.vy * s.drag + s.gravity;
+          s.x += s.vx;
+          s.y += s.vy;
+          s.alpha -= s.decay;
+
+          if (s.alpha > 0.02) {
+            next.push(s);
+            fwCtx.save();
+            fwCtx.globalAlpha = Math.max(0, s.alpha);
+            fwCtx.fillStyle = s.color;
+            fwCtx.shadowBlur = 12;
+            fwCtx.shadowColor = s.color;
+            fwCtx.beginPath();
+            fwCtx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+            fwCtx.fill();
+            fwCtx.restore();
+          }
+        }
+        sparks = next;
+        fwCtx.globalCompositeOperation = 'source-over';
+
+        if (sparks.length > 0) {
+          fwRaf = requestAnimationFrame(tick);
+        } else {
+          fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+          fwRaf = null;
+        }
+      }
+      fwRaf = requestAnimationFrame(tick);
+    }
+
+    function launchConfetti() {
+      if (!cfCanvas || !cfCtx) return;
+      resizeCanvases();
+      const colors = ['#ffd54f', '#ffca28', '#e53935', '#ff7043', '#fff8e1', '#ffb300'];
+      confettiPieces = Array.from({ length: 85 }, () => ({
+        x: Math.random() * cfCanvas.width,
+        y: -20 - Math.random() * cfCanvas.height * 0.45,
+        w: 6 + Math.random() * 6,
+        h: 9 + Math.random() * 8,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: 2.6 + Math.random() * 3.8,
+        vx: (Math.random() - 0.5) * 2.6,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.18,
+        opacity: 1
+      }));
+
+      if (cfRaf) cancelAnimationFrame(cfRaf);
+      const start = performance.now();
+
+      function frame(now) {
+        const elapsed = now - start;
+        cfCtx.clearRect(0, 0, cfCanvas.width, cfCanvas.height);
+        let alive = 0;
+        for (const p of confettiPieces) {
+          p.y += p.vy;
+          p.x += p.vx + Math.sin(p.y * 0.025) * 0.6;
+          p.rot += p.vRot;
+          if (elapsed > 1900) p.opacity = Math.max(0, p.opacity - 0.025);
+
+          if (p.opacity > 0 && p.y < cfCanvas.height + 30) {
+            alive++;
+            cfCtx.save();
+            cfCtx.globalAlpha = p.opacity;
+            cfCtx.translate(p.x, p.y);
+            cfCtx.rotate(p.rot);
+            cfCtx.fillStyle = p.color;
+            cfCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            cfCtx.restore();
+          }
+        }
+        if (alive > 0 && elapsed < 3600) {
+          cfRaf = requestAnimationFrame(frame);
+        } else {
+          cfCtx.clearRect(0, 0, cfCanvas.width, cfCanvas.height);
+          cfRaf = null;
+        }
+      }
+      cfRaf = requestAnimationFrame(frame);
+    }
+
+    function pickFixedFortune() {
+      let idx = getStoredFortuneIndex();
+      if (idx === null) {
+        idx = Math.floor(Math.random() * FORTUNES.length);
+        setStoredFortuneIndex(idx);
+      }
+      const fortune = FORTUNES[idx];
+
+      oracleTitleEl.textContent = fortune.title;
+      oraclePredictionEl.textContent = fortune.prediction;
+      oracleActionEl.textContent = fortune.action;
+    }
+
+    function triggerCelebration() {
+      try { launchFireworksShow(); } catch (_) {}
+      try { launchConfetti(); } catch (_) {}
+    }
+
+    function openJar() {
+      unlockAudio();
+      if (jarBtn.classList.contains('opening')) return;
+      jarBtn.classList.add('opening');
+      pickFixedFortune();
+
+      clearTimeout(openTimer);
+      openTimer = setTimeout(() => {
+        jarWrap.style.display = 'none';
+        wishCard.classList.add('show');
+        jarBtn.classList.remove('opening');
+        triggerCelebration();
+      }, 420);
+    }
+
+    jarBtn.addEventListener('click', openJar);
+
+    replayBtn.addEventListener('click', () => {
+      unlockAudio();
+      wishCard.classList.remove('show');
+      void wishCard.offsetWidth;
+      wishCard.classList.add('show');
+      triggerCelebration();
+    });
+  </script>
+</body>
+</html>
